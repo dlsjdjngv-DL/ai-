@@ -1,0 +1,31 @@
+#!/bin/bash
+
+echo "🔍 AI Code Review running..."
+
+# 获取暂存区代码变更
+DIFF=$(git diff --cached)
+
+if [ -z "$DIFF" ]; then
+  echo "没有变更，跳过"
+  exit 0
+fi
+
+# 转义 JSON
+ESCAPED_DIFF=$(printf "%s" "$DIFF" | python -c "import json,sys; print(json.dumps(sys.stdin.read()))")
+
+# 调用本地服务
+RESPONSE=$(curl -s -X POST http://127.0.0.1:8000/review \
+  -H "Content-Type: application/json" \
+  -d "{\"diff\": $ESCAPED_DIFF}")
+
+echo "====== AI Review ======"
+echo $RESPONSE
+echo "======================="
+
+# 简单拦截（可自定义规则）
+if echo "$RESPONSE" | grep -q "严重"; then
+  echo "❌ 检测到严重问题，提交终止"
+  exit 1
+fi
+
+exit 0
